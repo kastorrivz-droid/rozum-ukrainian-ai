@@ -1,3 +1,5 @@
+import { handlePortalRequest, isPortalPath, portalCapability } from "./portal.js";
+
 const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const REPOSITORY = "https://github.com/kastorrivz-droid/rozum-ukrainian-ai";
 const RAW_BASE = "https://raw.githubusercontent.com/kastorrivz-droid/rozum-ukrainian-ai/main/";
@@ -100,14 +102,14 @@ function corsHeaders(origin) {
   if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
   return {
     "Access-Control-Allow-Origin": origin,
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Access-Control-Max-Age": "600",
     "Vary": "Origin"
   };
 }
 
-function jsonResponse(body, status, origin) {
+function jsonResponse(body, status, origin, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -116,7 +118,8 @@ function jsonResponse(body, status, origin) {
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "no-referrer",
       ...SECURITY_HEADERS,
-      ...corsHeaders(origin)
+      ...corsHeaders(origin),
+      ...extraHeaders
     }
   });
 }
@@ -292,7 +295,11 @@ export default {
         service: "reeves-api",
         provider: "cloudflare-workers-ai",
         model: MODEL,
-        capabilities: { chat: true, web_search: webSearchEnabled(env) ? "enabled" : "disabled" },
+        capabilities: {
+          chat: true,
+          web_search: webSearchEnabled(env) ? "enabled" : "disabled",
+          portal: portalCapability(env)
+        },
         validation_state: "PROPOSED"
       }, 200, origin);
     }
@@ -309,10 +316,21 @@ export default {
         model: MODEL,
         capabilities: {
           chat: ready,
-          web_search: webSearchEnabled(env) ? "enabled" : "disabled"
+          web_search: webSearchEnabled(env) ? "enabled" : "disabled",
+          portal: portalCapability(env)
         },
         validation_state: "PROPOSED"
       }, ready ? 200 : 503, origin);
+    }
+
+    if (isPortalPath(url.pathname)) {
+      if (!ALLOWED_ORIGINS.has(origin || "")) {
+        return jsonResponse({ error: { code: "ORIGIN_NOT_ALLOWED" } }, 403, origin);
+      }
+      return handlePortalRequest(request, env, {
+        origin,
+        respond: (body, status, extraHeaders = {}) => jsonResponse(body, status, origin, extraHeaders)
+      });
     }
 
     if (url.pathname !== "/v1/chat") {

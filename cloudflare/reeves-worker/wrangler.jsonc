@@ -5,8 +5,18 @@
   "compatibility_date": "2026-11-26",
   "workers_dev": true,
   "vars": {
-    "WEB_SEARCH_ENABLED": "false"
+    "WEB_SEARCH_ENABLED": "false",
+    "PORTAL_REGISTRATION_MODE": "pending",
+    "PORTAL_SESSION_TTL_HOURS": "12"
   },
+  "d1_databases": [
+    {
+      "binding": "PORTAL_DB",
+      "database_name": "rozum-portal",
+      "database_id": "62eb9862-116f-4bdc-b1de-68dffd1e0a06",
+      "migrations_dir": "migrations"
+    }
+  ],
   "ai": {
     "binding": "AI",
     "remote": true

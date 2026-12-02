@@ -1,6 +1,32 @@
 # ROZUM Assistant: free model test
 
-This directory contains the Cloudflare Worker API used by the GitHub Pages chat. The browser configuration points to the deployed Worker and keeps the local knowledge engine as a fallback.
+This directory contains the Cloudflare Worker API used by the GitHub Pages chat and the first ROZUM Portal account layer. The browser configuration points to the deployed Worker and keeps the local knowledge engine as a fallback.
+
+## Portal account layer
+
+The Worker now contains a separate, D1-backed portal boundary:
+
+- pending-by-default registration and administrator approval;
+- a one-time first-administrator bootstrap code kept as a Worker secret;
+- scrypt password derivation (`N=2^14`, `r=8`, `p=5`) with a unique salt and a server-side HMAC pepper;
+- opaque, expiring bearer sessions stored only as SHA-256 token hashes in D1;
+- server-side member/admin authorization, last-admin and self-lockout protection;
+- a durable audit trail for account and administrator actions;
+- an embedded ROZUM OS v2.2 beta validator for strict JSON, structure, conflicts, lifecycle findings and risks;
+- a server-side bridge to an independently deployed normative ROZUM OS v2.2 runtime.
+
+Portal login is not ROZUM packet authentication. The account proves access to the portal only; the separate runtime remains responsible for packet structure, signatures, replay handling, and its own audit chain.
+
+When the separate runtime URL is absent or unavailable, the embedded validator remains useful but returns an explicit beta scope: no signature verification, no authoritative replay protection, and no Vault persistence.
+
+Create a D1 database, merge the values from `wrangler.portal.example.jsonc` into `wrangler.jsonc`, apply `migrations/0001_portal.sql`, and configure these Worker secrets before enabling the public page:
+
+- `PORTAL_PASSWORD_PEPPER` — random server-side password pepper;
+- `PORTAL_RATE_LIMIT_SECRET` — random HMAC key used to pseudonymize rate-limit keys;
+- `PORTAL_ADMIN_BOOTSTRAP_TOKEN` — one-time code for the first administrator;
+- `ROZUM_RUNTIME_API_TOKEN` — optional bearer token for the separate runtime.
+
+`ROZUM_RUNTIME_URL` is a non-secret Worker variable. If it is absent, the portal honestly reports `not_connected` and packet validation stays disabled.
 
 ## ROZUM Core dialogue bridge
 
@@ -39,6 +65,8 @@ From the repository root, run:
 
 ```sh
 node --test cloudflare/reeves-worker/test.mjs
+node --test cloudflare/reeves-worker/portal.test.mjs
+node --test cloudflare/reeves-worker/rozum-v22.test.mjs
 ```
 
 These tests mock the Workers AI and Web Search bindings and check the HTTP response contract, source sanitization, language handling, and origin restrictions. They do not call live providers.

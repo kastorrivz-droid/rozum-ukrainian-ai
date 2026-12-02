@@ -79,5 +79,8 @@ jobs:
       - name: Test Cloudflare Reeves Worker contract
         run: node --test cloudflare/reeves-worker/test.mjs
 
+      - name: Test portal registration and administration
+        run: node --test cloudflare/reeves-worker/portal.test.mjs cloudflare/reeves-worker/rozum-v22.test.mjs
+
       - name: Test opt-in browser memory
         run: node tests/assistant-memory.test.cjs

@@ -1,0 +1,17 @@
+{
+  // Merge these fields into wrangler.jsonc after creating the D1 database.
+  // Keep all secret values in Wrangler secrets, never in this file.
+  "vars": {
+    "PORTAL_REGISTRATION_MODE": "pending",
+    "PORTAL_SESSION_TTL_HOURS": "12",
+    "ROZUM_RUNTIME_URL": ""
+  },
+  "d1_databases": [
+    {
+      "binding": "PORTAL_DB",
+      "database_name": "rozum-portal",
+      "database_id": "REPLACE_WITH_CLOUDFLARE_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

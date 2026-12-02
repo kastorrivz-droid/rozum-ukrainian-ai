@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#030814">
+  <meta name="description" content="ROZUM Portal — особистий кабінет, адміністрування доступу та контрольований міст до ROZUM OS.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://rozum-reeves-api.rozum-reeves-worker.workers.dev; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
+  <title>ROZUM Portal — кабінет системи</title>
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="assets/portal.css?v=20261202-portal">
+</head>
+<body>
+  <a class="skip-link" href="#portal-main">До кабінету</a>
+  <div class="page-glow page-glow-a" aria-hidden="true"></div>
+  <div class="page-glow page-glow-b" aria-hidden="true"></div>
+
+  <div class="portal-wrap">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="ROZUM — на головну">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>ROZUM</span>
+      </a>
+      <nav class="topnav" aria-label="Основна навігація">
+        <a href="./">Головна</a>
+        <a href="assistant.html">Ривз</a>
+        <a class="nav-current" href="portal.html" aria-current="page">Портал</a>
+      </nav>
+    </header>
+
+    <main id="portal-main">
+      <section class="portal-hero" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">ROZUM OS · PORTAL BETA</p>
+          <h1 id="page-title">Єдиний вхід у <span>систему</span></h1>
+          <p class="lead">Особистий кабінет, керування доступом і чесний статус зв’язку з ROZUM OS. Реєстрація не замінює протокольний підпис — це окремі рівні довіри.</p>
+        </div>
+        <div class="hero-principles" aria-label="Принципи порталу">
+          <span><i aria-hidden="true"></i> Доступ після схвалення</span>
+          <span><i aria-hidden="true"></i> Дії адміністратора в журналі</span>
+          <span><i aria-hidden="true"></i> ROZUM runtime перевіряється окремо</span>
+        </div>
+      </section>
+
+      <p class="global-notice" id="global-notice" role="status" aria-live="polite">Перевіряю готовність порталу…</p>
+
+      <section class="auth-grid" id="auth-view" aria-label="Вхід і реєстрація">
+        <article class="panel auth-card">
+          <p class="panel-label">НОВИЙ УЧАСНИК</p>
+          <h2>Створити профіль</h2>
+          <p class="panel-copy">Заявка потрапить адміністратору. Після схвалення можна буде увійти до кабінету.</p>
+          <form id="register-form" class="portal-form">
+            <label for="register-name">Ім’я у порталі</label>
+            <input id="register-name" name="display_name" type="text" minlength="2" maxlength="80" autocomplete="name" required>
+            <label for="register-email">Електронна пошта</label>
+            <input id="register-email" name="email" type="email" maxlength="254" autocomplete="email" required>
+            <label for="register-password">Пароль</label>
+            <input id="register-password" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required aria-describedby="password-hint">
+            <small id="password-hint">Не менше 12 символів. Використайте унікальну довгу фразу.</small>
+            <details class="owner-access">
+              <summary>Я створюю першого адміністратора</summary>
+              <label for="admin-code">Секретний код власника</label>
+              <input id="admin-code" name="admin_code" type="password" maxlength="256" autocomplete="off">
+              <small>Код вводиться лише один раз і не зберігається у браузері.</small>
+            </details>
+            <button class="primary-button" type="submit">Зареєструватися</button>
+            <p class="form-status" id="register-status" aria-live="polite"></p>
+          </form>
+        </article>
+
+        <article class="panel auth-card accent-card">
+          <p class="panel-label">ВЖЕ Є ДОСТУП</p>
+          <h2>Увійти до кабінету</h2>
+          <p class="panel-copy">Сесія зберігається лише у цій вкладці браузера та автоматично завершується на сервері.</p>
+          <form id="login-form" class="portal-form">
+            <label for="login-email">Електронна пошта</label>
+            <input id="login-email" name="email" type="email" maxlength="254" autocomplete="username" required>
+            <label for="login-password">Пароль</label>
+            <input id="login-password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+            <button class="primary-button" type="submit">Увійти</button>
+            <p class="form-status" id="login-status" aria-live="polite"></p>
+          </form>
+          <div class="trust-note">
+            <strong>Два рівні довіри</strong>
+            <p>Обліковий запис підтверджує доступ до порталу. Підпис ROZUM_AI_v2 окремо підтверджує походження протокольного пакета.</p>
+          </div>
+        </article>
+      </section>
+
+      <section class="dashboard" id="dashboard-view" hidden aria-label="Особистий кабінет">
+        <div class="dashboard-head panel">
+          <div>
+            <p class="panel-label">ОСОБИСТИЙ КАБІНЕТ</p>
+            <h2 id="account-name">Учасник ROZUM</h2>
+            <p id="account-meta" class="account-meta"></p>
+          </div>
+          <button class="secondary-button" id="logout-button" type="button">Вийти</button>
+        </div>
+
+        <div class="system-grid">
+          <article class="panel system-card">
+            <div class="card-title-row">
+              <span class="system-icon" aria-hidden="true">R</span>
+              <span class="status-pill" id="portal-state">ПЕРЕВІРКА</span>
+            </div>
+            <h3>ROZUM Portal</h3>
+            <p>Профілі, сесії, ролі та журнал адміністративних дій.</p>
+          </article>
+          <article class="panel system-card">
+            <div class="card-title-row">
+              <span class="system-icon" aria-hidden="true">OS</span>
+              <span class="status-pill" id="rozum-state">ПЕРЕВІРКА</span>
+            </div>
+            <h3>ROZUM OS</h3>
+            <p id="rozum-description">Перевіряю нормативний приймач пакетів…</p>
+            <dl class="system-facts">
+              <div><dt>Протокол</dt><dd id="rozum-protocol">—</dd></div>
+              <div><dt>Режим</dt><dd id="rozum-mode">—</dd></div>
+            </dl>
+          </article>
+          <article class="panel system-card">
+            <div class="card-title-row">
+              <span class="system-icon" aria-hidden="true">RV</span>
+              <span class="status-pill is-ok">ПІДКЛЮЧЕНО</span>
+            </div>
+            <h3>Ривз</h3>
+            <p>Розмовний інтерфейс. Його відповіді мають статус PROPOSED, доки факти не перевірені.</p>
+            <a class="card-link" href="assistant.html">Відкрити діалог →</a>
+          </article>
+        </div>
+
+        <section class="panel validator-panel" aria-labelledby="validator-title">
+          <div class="section-head">
+            <div>
+              <p class="panel-label">МІСТ ДО ROZUM OS</p>
+              <h2 id="validator-title">Перевірити пакет</h2>
+            </div>
+            <span class="validation-boundary">Без збереження у Vault</span>
+          </div>
+          <p class="panel-copy">Вставте JSON-конверт ROZUM_AI_v2. Вбудоване beta-ядро перевірить структуру, конфлікти й ризики; підключений нормативний runtime додатково відповідає за підпис і replay.</p>
+          <form id="validator-form" class="validator-form">
+            <label class="sr-only" for="packet-json">JSON-пакет ROZUM</label>
+            <textarea id="packet-json" rows="10" spellcheck="false" placeholder="{&#10;  &quot;protocol&quot;: &quot;ROZUM_AI_v2&quot;,&#10;  &quot;protocol_version&quot;: &quot;2.2&quot;&#10;}"></textarea>
+            <div class="validator-actions">
+              <button class="primary-button" type="submit">Перевірити структуру</button>
+              <span class="form-status" id="validator-status" aria-live="polite"></span>
+            </div>
+          </form>
+          <pre class="validation-result" id="validation-result" hidden tabindex="0"></pre>
+        </section>
+
+        <section class="admin-panel" id="admin-panel" hidden aria-labelledby="admin-title">
+          <div class="section-head panel admin-heading">
+            <div>
+              <p class="panel-label">АДМІН-ПАНЕЛЬ</p>
+              <h2 id="admin-title">Доступ і аудит</h2>
+            </div>
+            <button class="secondary-button" id="refresh-admin" type="button">Оновити</button>
+          </div>
+
+          <div class="stats-grid" id="admin-stats" aria-label="Статистика користувачів"></div>
+
+          <article class="panel admin-card">
+            <div class="section-head compact">
+              <div>
+                <p class="panel-label">КОРИСТУВАЧІ</p>
+                <h3>Заявки та ролі</h3>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Учасник</th><th>Роль</th><th>Статус</th><th>Створено</th><th><span class="sr-only">Дії</span></th></tr></thead>
+                <tbody id="users-table"></tbody>
+              </table>
+            </div>
+            <p class="form-status" id="admin-status" aria-live="polite"></p>
+          </article>
+
+          <article class="panel admin-card">
+            <div class="section-head compact">
+              <div>
+                <p class="panel-label">ЖУРНАЛ</p>
+                <h3>Останні події</h3>
+              </div>
+            </div>
+            <ol class="audit-list" id="audit-list"></ol>
+          </article>
+        </section>
+      </section>
+    </main>
+
+    <footer>
+      <span>ROZUM Portal · перший етап</span>
+      <span><a href="PRIVACY.md" target="_blank" rel="noopener noreferrer">Приватність</a> · <a href="./">Головна</a></span>
+    </footer>
+  </div>
+
+  <script src="assets/assistant-config.js?v=20261126-hardening" defer></script>
+  <script src="assets/portal.js?v=20261202-portal" defer></script>
+</body>
+</html>

@@ -64,6 +64,21 @@ backend. It does not create a packet, sign a message, or claim that ordinary cha
 passed the v2.1 receiver's five-stage validation. The public beta may discuss
 proposed v2.2 ideas, but the repository schema and receiver remain v2.1.
 
+## ROZUM Portal account boundary
+
+The first portal layer adds D1-backed accounts, approval, roles, expiring
+sessions and an administrative audit trail to the same Cloudflare Worker. This
+is website authentication and authorization only. It does not promote account
+names, roles or sessions into signed ROZUM protocol claims.
+
+The portal includes a dependency-free v2.2 beta validator for strict JSON,
+required fields, lifecycle findings, conflicts and risk escalation. It can also
+be configured with a server-side bridge to the separate `rozum-web` v2.2
+runtime. The embedded validator never claims signature verification, replay
+protection or Vault persistence. When the normative runtime has an explicit
+HTTPS URL, the portal sends the user's exact JSON text to `/api/validate`; it
+does not store the packet in the account database or ingest it into Vault.
+
 ## Remaining limits before a wider public launch
 
 - replace the per-isolate limiter with a shared rate/cost store;
