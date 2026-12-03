@@ -20,6 +20,15 @@
   const adminPanel = document.getElementById("admin-panel");
   const refreshAdmin = document.getElementById("refresh-admin");
   const adminStatus = document.getElementById("admin-status");
+  const profileForm = document.getElementById("profile-form");
+  const profileStatus = document.getElementById("profile-status");
+  const passwordForm = document.getElementById("password-form");
+  const passwordStatus = document.getElementById("password-status");
+  const sessionList = document.getElementById("session-list");
+  const sessionsStatus = document.getElementById("sessions-status");
+  const revokeSessions = document.getElementById("revoke-sessions");
+  const deleteAccountForm = document.getElementById("delete-account-form");
+  const deleteAccountStatus = document.getElementById("delete-account-status");
 
   const messages = Object.freeze({
     PORTAL_NOT_CONFIGURED: "Серверна частина порталу ще не підключена до бази. Інтерфейс готовий, потрібне завершення хмарного налаштування.",
@@ -42,6 +51,10 @@
     PACKET_INVALID: "Вставте JSON-пакет розміром до 64 КіБ.",
     SELF_LOCKOUT_BLOCKED: "Адміністратор не може заблокувати власний профіль.",
     LAST_ADMIN_PROTECTED: "Останнього адміністратора не можна понизити до учасника.",
+    LAST_ADMIN_DELETE_BLOCKED: "Останній активний адміністратор не може видалити свій профіль. Спочатку призначте іншого адміністратора.",
+    CURRENT_PASSWORD_INVALID: "Поточний пароль неправильний.",
+    PASSWORD_UNCHANGED: "Новий пароль має відрізнятися від поточного.",
+    ACCOUNT_DELETE_CONFIRMATION_INVALID: "Для видалення введіть DELETE великими літерами.",
     USER_UPDATE_INVALID: "Непідтримувана роль або статус профілю.",
     ORIGIN_NOT_ALLOWED: "Цей сайт не має дозволу звертатися до порталу."
   });
@@ -106,6 +119,8 @@
     dashboardView.hidden = false;
     document.getElementById("account-name").textContent = account.display_name;
     document.getElementById("account-meta").textContent = `${account.email} · ${account.role === "admin" ? "Адміністратор" : "Учасник"}`;
+    document.getElementById("profile-name").value = account.display_name;
+    document.getElementById("profile-email").value = account.email;
     adminPanel.hidden = account.role !== "admin";
   }
 
@@ -153,7 +168,10 @@
       showDashboard(payload.account);
       renderSystemStatus(payload);
       setStatus(notice, "Портал працює. Рівень зв’язку з ROZUM OS показано безпосередньо в кабінеті.", "ok");
-      if (payload.account.role === "admin") await loadAdmin();
+      await Promise.all([
+        loadAccountSessions(),
+        payload.account.role === "admin" ? loadAdmin() : Promise.resolve()
+      ]);
     } catch (error) {
       setStatus(notice, friendlyError(error), "error");
       if (!state.token) showAuth();
@@ -236,6 +254,131 @@
     showAuth();
     setStatus(notice, "Сесію завершено.", "ok");
     logoutButton.disabled = false;
+  });
+
+  function renderSessions(sessions) {
+    sessionList.replaceChildren();
+    let otherCount = 0;
+    for (const session of sessions) {
+      const item = document.createElement("li");
+      item.className = "session-item";
+      const details = document.createElement("span");
+      const label = document.createElement("strong");
+      label.textContent = session.is_current ? "Поточна вкладка" : "Інший активний вхід";
+      details.append(label, document.createTextNode(` · до ${formatDate(session.expires_at)}`));
+      const marker = document.createElement("span");
+      marker.className = "session-current";
+      marker.textContent = session.is_current ? "Поточна" : "Активна";
+      if (!session.is_current) otherCount += 1;
+      item.append(details, marker);
+      sessionList.append(item);
+    }
+    if (!sessions.length) {
+      const empty = document.createElement("li");
+      empty.className = "session-item";
+      empty.textContent = "Активних входів не знайдено.";
+      sessionList.append(empty);
+    }
+    revokeSessions.disabled = otherCount === 0;
+    return otherCount;
+  }
+
+  async function loadAccountSessions() {
+    try {
+      const payload = await api("/v1/account/sessions");
+      const otherCount = renderSessions(payload.sessions || []);
+      setStatus(sessionsStatus, otherCount
+        ? `Інших активних входів: ${otherCount}.`
+        : "Інших активних входів немає.", "ok");
+    } catch (error) {
+      setStatus(sessionsStatus, friendlyError(error), "error");
+    }
+  }
+
+  profileForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setBusy(profileForm, true);
+    setStatus(profileStatus, "Зберігаю профіль…");
+    try {
+      const result = await api("/v1/account/profile", {
+        method: "PATCH",
+        body: JSON.stringify({ display_name: new FormData(profileForm).get("display_name") })
+      });
+      showDashboard(result.account);
+      setStatus(profileStatus, "Ім’я оновлено.", "ok");
+    } catch (error) {
+      setStatus(profileStatus, friendlyError(error), "error");
+    } finally {
+      setBusy(profileForm, false);
+    }
+  });
+
+  passwordForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = new FormData(passwordForm);
+    if (data.get("new_password") !== data.get("new_password_confirm")) {
+      setStatus(passwordStatus, "Нові паролі не збігаються.", "error");
+      return;
+    }
+    setBusy(passwordForm, true);
+    setStatus(passwordStatus, "Оновлюю пароль і завершую попередні входи…");
+    try {
+      const result = await api("/v1/account/password", {
+        method: "POST",
+        body: JSON.stringify({
+          current_password: data.get("current_password"),
+          new_password: data.get("new_password")
+        })
+      });
+      saveSession(result.session, result.account);
+      passwordForm.reset();
+      await loadAccountSessions();
+      setStatus(passwordStatus, "Пароль змінено. Попередні сесії завершено.", "ok");
+    } catch (error) {
+      setStatus(passwordStatus, friendlyError(error), "error");
+    } finally {
+      setBusy(passwordForm, false);
+    }
+  });
+
+  revokeSessions.addEventListener("click", async () => {
+    revokeSessions.disabled = true;
+    setStatus(sessionsStatus, "Завершую інші входи…");
+    try {
+      const result = await api("/v1/account/sessions/revoke-others", { method: "POST" });
+      await loadAccountSessions();
+      setStatus(sessionsStatus, result.revoked
+        ? `Завершено входів: ${result.revoked}.`
+        : "Інших активних входів не було.", "ok");
+    } catch (error) {
+      setStatus(sessionsStatus, friendlyError(error), "error");
+      revokeSessions.disabled = false;
+    }
+  });
+
+  deleteAccountForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setBusy(deleteAccountForm, true);
+    setStatus(deleteAccountStatus, "Видаляю профіль і завершую всі його сесії…");
+    const data = new FormData(deleteAccountForm);
+    try {
+      await api("/v1/account", {
+        method: "DELETE",
+        body: JSON.stringify({
+          confirmation: data.get("confirmation"),
+          password: data.get("password")
+        })
+      });
+      clearSession();
+      deleteAccountForm.reset();
+      showAuth();
+      setStatus(notice, "Профіль і його активні сесії видалено.", "ok");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      setStatus(deleteAccountStatus, friendlyError(error), "error");
+    } finally {
+      setBusy(deleteAccountForm, false);
+    }
   });
 
   validatorForm.addEventListener("submit", async (event) => {
@@ -321,6 +464,10 @@
       "account.registered": "Створено профіль",
       "account.login": "Вхід до порталу",
       "account.logout": "Вихід із порталу",
+      "account.profile_updated": "Оновлено профіль",
+      "account.password_changed": "Змінено пароль",
+      "account.sessions_revoked": "Завершено інші входи",
+      "account.deleted": "Видалено профіль",
       "admin.user_updated": "Змінено доступ користувача",
       "rozum.packet_validated": "Перевірено пакет ROZUM"
     };

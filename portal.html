@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://rozum-reeves-api.rozum-reeves-worker.workers.dev; form-action 'self'; frame-src 'none'; upgrade-insecure-requests">
   <title>ROZUM Portal — кабінет системи</title>
   <link rel="icon" href="assets/favicon.svg">
-  <link rel="stylesheet" href="assets/portal.css?v=20261202-portal">
+  <link rel="stylesheet" href="assets/portal.css?v=20261203-account">
 </head>
 <body>
   <a class="skip-link" href="#portal-main">До кабінету</a>
@@ -129,6 +129,72 @@
           </article>
         </div>
 
+        <section class="panel account-settings" aria-labelledby="account-settings-title">
+          <div class="section-head">
+            <div>
+              <p class="panel-label">НАЛАШТУВАННЯ ПРОФІЛЮ</p>
+              <h2 id="account-settings-title">Ваш обліковий запис</h2>
+            </div>
+            <span class="validation-boundary">Дані зберігаються на сервері</span>
+          </div>
+
+          <div class="account-grid">
+            <article class="account-card">
+              <h3>Профіль</h3>
+              <p>Змініть ім’я, яке бачить адміністратор у порталі.</p>
+              <form id="profile-form" class="portal-form">
+                <label for="profile-name">Ім’я у порталі</label>
+                <input id="profile-name" name="display_name" type="text" minlength="2" maxlength="80" autocomplete="name" required>
+                <label for="profile-email">Електронна пошта</label>
+                <input id="profile-email" type="email" readonly aria-describedby="profile-email-hint">
+                <small id="profile-email-hint">Зміну пошти додамо після підключення перевірки листом.</small>
+                <button class="secondary-button" type="submit">Зберегти ім’я</button>
+                <p class="form-status" id="profile-status" aria-live="polite"></p>
+              </form>
+            </article>
+
+            <article class="account-card">
+              <h3>Пароль</h3>
+              <p>Після зміни всі попередні входи буде завершено, а ця вкладка отримає нову сесію.</p>
+              <form id="password-form" class="portal-form">
+                <label for="current-password">Поточний пароль</label>
+                <input id="current-password" name="current_password" type="password" maxlength="128" autocomplete="current-password" required>
+                <label for="new-password">Новий пароль</label>
+                <input id="new-password" name="new_password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+                <label for="new-password-confirm">Повторіть новий пароль</label>
+                <input id="new-password-confirm" name="new_password_confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required>
+                <button class="secondary-button" type="submit">Змінити пароль</button>
+                <p class="form-status" id="password-status" aria-live="polite"></p>
+              </form>
+            </article>
+
+            <article class="account-card sessions-card">
+              <div class="account-card-head">
+                <div>
+                  <h3>Активні входи</h3>
+                  <p>Портал не показує токени й не зберігає їх у відкритому вигляді.</p>
+                </div>
+                <button class="secondary-button" id="revoke-sessions" type="button">Завершити інші</button>
+              </div>
+              <ol class="session-list" id="session-list" aria-live="polite"></ol>
+              <p class="form-status" id="sessions-status" aria-live="polite"></p>
+            </article>
+
+            <article class="account-card danger-zone">
+              <h3>Видалити профіль</h3>
+              <p>Профіль і всі його сесії буде видалено без можливості відновлення. Знеособлені записи аудиту залишаться для цілісності журналу.</p>
+              <form id="delete-account-form" class="portal-form">
+                <label for="delete-confirmation">Введіть DELETE для підтвердження</label>
+                <input id="delete-confirmation" name="confirmation" type="text" pattern="DELETE" autocomplete="off" required>
+                <label for="delete-password">Поточний пароль</label>
+                <input id="delete-password" name="password" type="password" maxlength="128" autocomplete="current-password" required>
+                <button class="danger-button" type="submit">Видалити мій профіль</button>
+                <p class="form-status" id="delete-account-status" aria-live="polite"></p>
+              </form>
+            </article>
+          </div>
+        </section>
+
         <section class="panel validator-panel" aria-labelledby="validator-title">
           <div class="section-head">
             <div>
@@ -190,12 +256,12 @@
     </main>
 
     <footer>
-      <span>ROZUM Portal · перший етап</span>
+      <span>ROZUM Portal · beta</span>
       <span><a href="PRIVACY.md" target="_blank" rel="noopener noreferrer">Приватність</a> · <a href="./">Головна</a></span>
     </footer>
   </div>
 
   <script src="assets/assistant-config.js?v=20261126-hardening" defer></script>
-  <script src="assets/portal.js?v=20261202-portal" defer></script>
+  <script src="assets/portal.js?v=20261203-account" defer></script>
 </body>
 </html>

@@ -188,7 +188,7 @@ h1 span {
     radial-gradient(circle at 88% 5%, rgba(213, 153, 69, .14), transparent 34%),
     linear-gradient(155deg, rgba(8, 30, 54, .94), rgba(3, 12, 25, .97));
 }
-.auth-card h2, .dashboard-head h2, .validator-panel h2, .admin-heading h2 {
+.auth-card h2, .dashboard-head h2, .account-settings h2, .validator-panel h2, .admin-heading h2 {
   margin: 0;
   font-size: clamp(25px, 3vw, 38px);
   letter-spacing: -.03em;
@@ -302,6 +302,54 @@ button:disabled { cursor: wait; opacity: .55; filter: grayscale(.35); }
 .system-facts dt { color: #7894aa; font-size: 11px; }
 .system-facts dd { margin: 0; color: #c9dfed; font-size: 11px; text-align: right; }
 
+.account-settings { padding: clamp(24px, 4vw, 38px); }
+.account-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+.account-card {
+  padding: 22px;
+  border: 1px solid rgba(112, 166, 211, .24);
+  border-radius: 17px;
+  background: rgba(4, 18, 34, .7);
+}
+.account-card h3 { margin: 0; font-size: 21px; }
+.account-card > p, .account-card-head p { margin: 8px 0 17px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.account-card .secondary-button, .danger-button { margin-top: 10px; }
+.account-card input[readonly] { color: #89a5b9; cursor: not-allowed; }
+.account-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.account-card-head .secondary-button { flex: 0 0 auto; margin-top: 0; }
+.sessions-card { grid-column: span 2; }
+.session-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 11px 13px;
+  border: 1px solid rgba(112, 166, 211, .18);
+  border-radius: 11px;
+  color: #9db8ca;
+  font-size: 11px;
+}
+.session-item strong { color: #d3e7f3; }
+.session-current { color: var(--green); font-size: 9px; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+.danger-zone { border-color: rgba(240, 157, 166, .35); background: rgba(58, 18, 27, .18); }
+.danger-zone h3 { color: #f1b2ba; }
+.danger-button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(240, 157, 166, .52);
+  border-radius: 12px;
+  background: rgba(113, 32, 44, .38);
+  color: #ffc6cd;
+  font-weight: 800;
+  cursor: pointer;
+}
+.danger-button:hover { border-color: #f1a7b0; background: rgba(132, 40, 52, .5); }
+
 .validator-panel { padding: clamp(24px, 4vw, 38px); }
 .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .validation-boundary {
@@ -396,6 +444,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .portal-hero { padding: 42px 4px 28px; }
   .hero-principles { grid-template-columns: 1fr; gap: 9px; }
   .auth-grid, .system-grid { grid-template-columns: 1fr; }
+  .account-grid { grid-template-columns: 1fr; }
+  .sessions-card { grid-column: auto; }
+  .account-card-head { align-items: stretch; flex-direction: column; }
+  .account-card-head .secondary-button { width: 100%; }
   .system-card:last-child { grid-column: auto; }
   .dashboard-head, .section-head { align-items: stretch; flex-direction: column; }
   .dashboard-head .secondary-button, .admin-heading .secondary-button { width: 100%; }
@@ -410,7 +462,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media (max-width: 440px) {
   .topnav a:first-child { display: none; }
   h1 { font-size: 42px; }
-  .auth-card, .validator-panel, .admin-card { padding: 20px 16px; border-radius: 18px; }
+  .auth-card, .account-settings, .validator-panel, .admin-card { padding: 20px 16px; border-radius: 18px; }
   .dashboard-head, .admin-heading { padding: 20px 17px; }
   .stats-grid { grid-template-columns: 1fr 1fr; }
 }

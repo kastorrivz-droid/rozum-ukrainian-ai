@@ -140,18 +140,28 @@ function cleanName(value) {
   return typeof value === "string" ? value.trim().replace(/\s+/gu, " ") : "";
 }
 
-function validateRegistration(payload) {
-  const email = normalizeEmail(payload.email);
-  const displayName = cleanName(payload.display_name);
-  const password = typeof payload.password === "string" ? payload.password : "";
+function validateDisplayName(value) {
+  const displayName = cleanName(value);
   if (displayName.length < 2 || displayName.length > 80 || /[\u0000-\u001f\u007f]/u.test(displayName)) {
     throw new PortalError("DISPLAY_NAME_INVALID", 422, "Display name must contain 2 to 80 safe characters.");
   }
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
-    throw new PortalError("EMAIL_INVALID", 422, "A valid email address is required.");
-  }
+  return displayName;
+}
+
+function validateNewPassword(value) {
+  const password = typeof value === "string" ? value : "";
   if (password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
     throw new PortalError("PASSWORD_INVALID", 422, `Password must contain ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters.`);
+  }
+  return password;
+}
+
+function validateRegistration(payload) {
+  const email = normalizeEmail(payload.email);
+  const displayName = validateDisplayName(payload.display_name);
+  const password = validateNewPassword(payload.password);
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
+    throw new PortalError("EMAIL_INVALID", 422, "A valid email address is required.");
   }
   return { email, displayName, password };
 }
@@ -209,7 +219,8 @@ async function rateLimitKey(env, request, action) {
 async function enforceRateLimit(repo, env, request, action) {
   const policies = {
     register: { limit: 5, windowMs: 60 * 60 * 1000 },
-    login: { limit: 12, windowMs: 15 * 60 * 1000 }
+    login: { limit: 12, windowMs: 15 * 60 * 1000 },
+    account_sensitive: { limit: 8, windowMs: 15 * 60 * 1000 }
   };
   const policy = policies[action];
   const result = await repo.consumeRateLimit(
@@ -343,6 +354,8 @@ export function portalCapability(env) {
 
 export function isPortalPath(pathname) {
   return AUTH_ROUTES.has(pathname)
+    || pathname === "/v1/account"
+    || pathname.startsWith("/v1/account/")
     || pathname.startsWith("/v1/portal/")
     || pathname.startsWith("/v1/admin/");
 }
@@ -407,6 +420,56 @@ export class D1PortalRepository {
 
   async revokeUserSessions(userId) {
     await this.db.prepare("DELETE FROM portal_sessions WHERE user_id = ?1").bind(userId).run();
+  }
+
+  async listSessions(userId, currentTokenHash, now) {
+    await this.db.prepare("DELETE FROM portal_sessions WHERE expires_at <= ?1").bind(now).run();
+    const result = await this.db.prepare(`
+      SELECT created_at, expires_at, last_seen_at,
+             CASE WHEN token_hash = ?2 THEN 1 ELSE 0 END AS is_current
+      FROM portal_sessions
+      WHERE user_id = ?1 AND expires_at > ?3
+      ORDER BY created_at DESC
+    `).bind(userId, currentTokenHash, now).all();
+    return (result.results || []).map((session) => ({
+      created_at: session.created_at,
+      expires_at: session.expires_at,
+      last_seen_at: session.last_seen_at,
+      is_current: Number(session.is_current) === 1
+    }));
+  }
+
+  async revokeOtherSessions(userId, currentTokenHash) {
+    const result = await this.db.prepare(
+      "DELETE FROM portal_sessions WHERE user_id = ?1 AND token_hash <> ?2"
+    ).bind(userId, currentTokenHash).run();
+    return Number(result.meta?.changes || 0);
+  }
+
+  async updateProfile(userId, displayName, timestamp) {
+    await this.db.prepare("UPDATE portal_users SET display_name = ?1, updated_at = ?2 WHERE id = ?3")
+      .bind(displayName, timestamp, userId).run();
+    return this.findUserById(userId);
+  }
+
+  async updatePassword(userId, passwordRecord, timestamp) {
+    await this.db.prepare(`
+      UPDATE portal_users
+      SET password_hash = ?1, password_salt = ?2, password_iterations = ?3,
+          password_algorithm = ?4, updated_at = ?5
+      WHERE id = ?6
+    `).bind(
+      passwordRecord.password_hash,
+      passwordRecord.password_salt,
+      passwordRecord.password_iterations,
+      passwordRecord.password_algorithm,
+      timestamp,
+      userId
+    ).run();
+  }
+
+  async deleteUser(userId) {
+    await this.db.prepare("DELETE FROM portal_users WHERE id = ?1").bind(userId).run();
   }
 
   async recordLogin(userId, timestamp) {
@@ -583,6 +646,61 @@ async function handleLogin(request, env, repo) {
   return { status: 200, body: { account: sanitizeUser({ ...user, last_login_at: now }), session } };
 }
 
+async function handleProfileUpdate(request, repo, user) {
+  const payload = await parseJsonBody(request);
+  const displayName = validateDisplayName(payload.display_name);
+  const updated = await repo.updateProfile(user.id, displayName, new Date().toISOString());
+  await recordAudit(repo, user.id, "account.profile_updated", "user", user.id);
+  return { status: 200, body: { account: sanitizeUser(updated) } };
+}
+
+async function handlePasswordUpdate(request, env, repo, user) {
+  await enforceRateLimit(repo, env, request, "account_sensitive");
+  const payload = await parseJsonBody(request);
+  const currentPassword = typeof payload.current_password === "string" ? payload.current_password : "";
+  const newPassword = validateNewPassword(payload.new_password);
+  if (!currentPassword || currentPassword.length > MAX_PASSWORD_LENGTH
+      || !await verifyPassword(currentPassword, user, env.PORTAL_PASSWORD_PEPPER)) {
+    throw new PortalError("CURRENT_PASSWORD_INVALID", 403, "The current password is incorrect.");
+  }
+  if (await verifyPassword(newPassword, user, env.PORTAL_PASSWORD_PEPPER)) {
+    throw new PortalError("PASSWORD_UNCHANGED", 422, "The new password must be different from the current password.");
+  }
+
+  const passwordRecord = await createPasswordRecord(newPassword, env.PORTAL_PASSWORD_PEPPER);
+  await repo.updatePassword(user.id, passwordRecord, new Date().toISOString());
+  await repo.revokeUserSessions(user.id);
+  const session = await createSession(repo, user.id, env);
+  await recordAudit(repo, user.id, "account.password_changed", "user", user.id);
+  return { status: 200, body: { account: sanitizeUser(user), session } };
+}
+
+async function handleRevokeOtherSessions(repo, user, tokenHash) {
+  const revoked = await repo.revokeOtherSessions(user.id, tokenHash);
+  await recordAudit(repo, user.id, "account.sessions_revoked", "session", null, { revoked });
+  return { status: 200, body: { revoked } };
+}
+
+async function handleAccountDelete(request, env, repo, user) {
+  await enforceRateLimit(repo, env, request, "account_sensitive");
+  const payload = await parseJsonBody(request);
+  if (payload.confirmation !== "DELETE") {
+    throw new PortalError("ACCOUNT_DELETE_CONFIRMATION_INVALID", 422, "Type DELETE to confirm account deletion.");
+  }
+  const password = typeof payload.password === "string" ? payload.password : "";
+  if (!password || password.length > MAX_PASSWORD_LENGTH
+      || !await verifyPassword(password, user, env.PORTAL_PASSWORD_PEPPER)) {
+    throw new PortalError("CURRENT_PASSWORD_INVALID", 403, "The current password is incorrect.");
+  }
+  if (user.role === "admin" && user.status === "active" && await repo.countActiveAdmins() <= 1) {
+    throw new PortalError("LAST_ADMIN_DELETE_BLOCKED", 409, "The last active administrator cannot delete their account.");
+  }
+
+  await recordAudit(repo, user.id, "account.deleted", "user", user.id, { role: user.role });
+  await repo.deleteUser(user.id);
+  return { status: 200, body: { status: "account_deleted" } };
+}
+
 async function handleAdminUpdate(request, repo, actor, targetId) {
   const target = await repo.findUserById(targetId);
   if (!target) throw new PortalError("USER_NOT_FOUND", 404, "User not found.");
@@ -718,7 +836,31 @@ export async function handlePortalRequest(request, env, context, repositoryOverr
       return respond({ account: sanitizeUser(user) }, 200);
     }
 
-    const { user } = await requireUser(request, repo);
+    const { user, tokenHash } = await requireUser(request, repo);
+    if (path === "/v1/account/profile") {
+      if (request.method !== "PATCH") throw new PortalError("METHOD_NOT_ALLOWED", 405, "Method not allowed.");
+      const result = await handleProfileUpdate(request, repo, user);
+      return respond(result.body, result.status);
+    }
+    if (path === "/v1/account/password") {
+      if (request.method !== "POST") throw new PortalError("METHOD_NOT_ALLOWED", 405, "Method not allowed.");
+      const result = await handlePasswordUpdate(request, env, repo, user);
+      return respond(result.body, result.status);
+    }
+    if (path === "/v1/account/sessions") {
+      if (request.method !== "GET") throw new PortalError("METHOD_NOT_ALLOWED", 405, "Method not allowed.");
+      return respond({ sessions: await repo.listSessions(user.id, tokenHash, new Date().toISOString()) }, 200);
+    }
+    if (path === "/v1/account/sessions/revoke-others") {
+      if (request.method !== "POST") throw new PortalError("METHOD_NOT_ALLOWED", 405, "Method not allowed.");
+      const result = await handleRevokeOtherSessions(repo, user, tokenHash);
+      return respond(result.body, result.status);
+    }
+    if (path === "/v1/account") {
+      if (request.method !== "DELETE") throw new PortalError("METHOD_NOT_ALLOWED", 405, "Method not allowed.");
+      const result = await handleAccountDelete(request, env, repo, user);
+      return respond(result.body, result.status);
+    }
     if (path === "/v1/portal/status") {
       if (request.method !== "GET") throw new PortalError("METHOD_NOT_ALLOWED", 405, "Method not allowed.");
       return respond({

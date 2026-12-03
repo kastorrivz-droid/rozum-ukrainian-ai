@@ -10,6 +10,8 @@ The Worker now contains a separate, D1-backed portal boundary:
 - a one-time first-administrator bootstrap code kept as a Worker secret;
 - scrypt password derivation (`N=2^14`, `r=8`, `p=5`) with a unique salt and a server-side HMAC pepper;
 - opaque, expiring bearer sessions stored only as SHA-256 token hashes in D1;
+- self-service profile and password changes, session listing, and revocation of other active sessions;
+- password-confirmed self-deletion with protection for the last active administrator;
 - server-side member/admin authorization, last-admin and self-lockout protection;
 - a durable audit trail for account and administrator actions;
 - an embedded ROZUM OS v2.2 beta validator for strict JSON, structure, conflicts, lifecycle findings and risks;
@@ -26,7 +28,7 @@ Create a D1 database, merge the values from `wrangler.portal.example.jsonc` into
 - `PORTAL_ADMIN_BOOTSTRAP_TOKEN` — one-time code for the first administrator;
 - `ROZUM_RUNTIME_API_TOKEN` — optional bearer token for the separate runtime.
 
-`ROZUM_RUNTIME_URL` is a non-secret Worker variable. If it is absent, the portal honestly reports `not_connected` and packet validation stays disabled.
+`ROZUM_RUNTIME_URL` is a non-secret Worker variable. If it is absent, the portal honestly reports the normative runtime as `not_connected` and uses only the embedded beta validator, without signature, authoritative replay, or Vault claims.
 
 ## ROZUM Core dialogue bridge
 
